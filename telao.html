@@ -155,7 +155,7 @@ function chopes(duracao){
 
 function esc(t){ const d=document.createElement('div'); d.textContent=t; return d.innerHTML; }
 
-function abrirInscricoes(){ db.ref('quiz/estado').update({ status: 'inscricao', abertura: AGORA }); }
+function abrirInscricoes(){ if (confirm('Iniciar o quiz? As perguntas começam em ' + Math.round(TEMPO_INSCRICAO) + ' segundos.')) db.ref('quiz/estado').update({ status: 'inscricao', abertura: AGORA }); }
 // "transaction" garante que, mesmo com várias TVs abertas, o quiz só começa uma vez
 function comecar(){
   db.ref('quiz/estado').transaction(e => {
@@ -228,10 +228,13 @@ function render(){
       <div class="entrada">
         <div><div class="qr" id="qr"></div><div class="link suave">${esc(LINK)}</div></div>
         <div>
-          <p style="font-size:1.5rem">Prepare o celular! Quando as inscrições abrirem, você terá <b>${Math.round(TEMPO_INSCRICAO/60)} minutos</b> para se cadastrar.</p>
-          <button class="btn" id="abrir">Abrir inscrições (${mmss(TEMPO_INSCRICAO)})</button>
+          <p style="font-size:1.4rem">Escaneie o QR code, faça seu cadastro e aguarde o intervalo do jogo.</p>
+          <div class="grande">${total}</div>
+          <p class="suave">${total === 1 ? 'pessoa inscrita' : 'pessoas inscritas'}</p>
+          <button class="btn" id="abrir">Iniciar quiz (${mmss(TEMPO_INSCRICAO)})</button>
         </div>
-      </div>`;
+      </div>
+      <div class="chips">${lista.map(j => `<span class="chip">${esc(j.nome)} <small>· ${esc(j.loja || '')}</small></span>`).join('')}</div>`;
   }
   else if (st === 'inscricao') {
     html = `
@@ -240,7 +243,7 @@ function render(){
       <div class="entrada">
         <div><div class="qr" id="qr"></div><div class="link suave">${esc(LINK)}</div></div>
         <div>
-          <p style="font-size:1.4rem">Aponte a câmera do celular para o QR code e faça sua inscrição. O quiz começa em</p>
+          <p style="font-size:1.4rem">Ainda dá tempo de se cadastrar! As perguntas começam em</p>
           <div class="grande contagem" id="contagem">${mmss(restaInscricao())}</div>
           <p style="font-size:1.3rem"><b>${total}</b> ${total === 1 ? 'pessoa inscrita' : 'pessoas inscritas'}</p>
         </div>
