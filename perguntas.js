@@ -7,7 +7,7 @@ const TITULO = "Quiz Superdépor ⚽";
 const TEMPO_POR_PERGUNTA = 40;
 
 // Tempo (em segundos) das inscrições. Quando acabar, o quiz começa sozinho para todos.
-const TEMPO_INSCRICAO = 5 * 60;
+const TEMPO_INSCRICAO = 1 * 60;
 
 // Lojas que aparecem para o participante escolher.
 // Pode adicionar, tirar ou renomear à vontade (mantenha entre aspas e separadas por vírgula).
