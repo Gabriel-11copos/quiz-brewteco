@@ -10,6 +10,11 @@
   .centro{flex:1;display:flex;flex-direction:column;justify-content:center;text-align:center}
   .titulo{font-size:2.3rem}
   .emoji{font-size:4rem;margin-bottom:.2em}
+  label{display:block;text-align:left;font-weight:600}
+  .mini{font-size:.85rem;color:var(--texto-suave);text-align:left;margin:-.6em 0 1.2em}
+  .aviso{background:var(--garrafa2);border-radius:12px;padding:10px 14px;margin:0 0 18px;font-weight:600}
+  .aviso b{color:var(--ambar);font-variant-numeric:tabular-nums}
+  .grande{font-size:3.6rem;font-weight:800;color:var(--ambar);font-variant-numeric:tabular-nums;margin:.1em 0 .3em}
   input,select{width:100%;font:inherit;font-size:1.2rem;padding:.8em 1em;border-radius:14px;
     border:2px solid var(--garrafa2);background:var(--espuma);color:var(--garrafa);margin:.4em 0 1em}
   .barra{height:10px;background:var(--garrafa2);border-radius:99px;overflow:hidden;margin:6px 0 22px}
@@ -50,7 +55,13 @@ firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
 const AGORA = firebase.database.ServerValue.TIMESTAMP;
 const app = document.getElementById('app');
-let estado = null, carregado = false, relogio = null, pausa = false, festejou = false;
+let estado = null, carregado = false, relogio = null, pausa = false, festejou = false, offset = 0;
+db.ref('.info/serverTimeOffset').on('value', s => offset = s.val() || 0);
+const agora = () => Date.now() + offset; // hora do servidor (igual pra todo mundo)
+function mmss(seg){ seg = Math.max(0, Math.ceil(seg)); return String(Math.floor(seg/60)).padStart(2,'0') + ':' + String(seg%60).padStart(2,'0'); }
+function restaInscricao(){ return estado && estado.abertura ? TEMPO_INSCRICAO - (agora() - estado.abertura) / 1000 : TEMPO_INSCRICAO; }
+// Atualiza os relógios de contagem da inscrição na tela
+setInterval(() => { const el = document.getElementById('contagem'); if (el) el.textContent = mmss(restaInscricao()); }, 250);
 
 // Guarda quem é o jogador no próprio celular (se recarregar a página, continua de onde parou)
 let eu = null;
@@ -110,22 +121,30 @@ function render(){
   const minhaRodada = eu && eu.rodada === estado.rodada;
 
   if (!minhaRodada) {
-    if (estado.status === 'fim' || estado.status === 'resultado') {
-      app.innerHTML = `<div class="centro"><div class="emoji">🏁</div><h1>Quiz encerrado</h1><p class="suave">Confira o ranking no telão.</p></div>`;
+    if (estado.status === 'espera') {
+      app.innerHTML = `<div class="centro"><div class="emoji">⚽</div><h1 class="titulo">${esc(TITULO)}</h1><p class="suave">As inscrições ainda não abriram. Fique de olho na TV, já já começa!</p></div>`;
+      return;
+    }
+    if (estado.status !== 'inscricao') {
+      app.innerHTML = `<div class="centro"><div class="emoji">🏁</div><h1>Inscrições encerradas</h1><p class="suave">O quiz já começou. Fica pra próxima! 🍻</p></div>`;
       return;
     }
     app.innerHTML = `<div class="centro">
       <div class="emoji">🍻</div>
       <h1 class="titulo">${esc(TITULO)}</h1>
-      <p class="suave">${PERGUNTAS.length} perguntas. Quem acertar mais e terminar primeiro ganha.</p>
-      <label for="nome" style="text-align:left;font-weight:600">Seu nome</label>
+      <p class="suave">${PERGUNTAS.length} perguntas. Em cada loja, quem acertar mais e terminar primeiro ganha.</p>
+      <div class="aviso">Inscrições fecham em <b id="contagem">${mmss(restaInscricao())}</b></div>
+      <label for="nome">Seu nome</label>
       <input id="nome" maxlength="30" autocomplete="name" placeholder="Ex.: Ana Souza">
-      <label for="loja" style="text-align:left;font-weight:600">Sua loja</label>
-      <select id="loja"><option value="">Escolha sua loja…</option>${LOJAS.map(l => `<option>${esc(l)}</option>`).join('')}</select>
+      <label for="loja">Em qual loja você está?</label>
+      <select id="loja"><option value="">Escolha a loja…</option>${LOJAS.map(l => `<option>${esc(l)}</option>`).join('')}</select>
+      <label for="contato">Seu WhatsApp</label>
+      <input id="contato" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="(21) 99999-9999">
+      <p class="mini">Seu contato não aparece no telão.</p>
       <button class="btn" id="entrar">Entrar no quiz</button>
     </div>`;
-    const inp = document.getElementById('nome'), sel = document.getElementById('loja'), b = document.getElementById('entrar');
-    b.onclick = () => entrar(inp.value, sel.value);
+    const v = id => document.getElementById(id).value;
+    document.getElementById('entrar').onclick = () => entrar(v('nome'), v('loja'), v('contato'));
     return;
   }
 
@@ -151,8 +170,10 @@ function render(){
     return;
   }
 
-  if (estado.status === 'espera') {
-    app.innerHTML = `<div class="centro"><div class="espera-gota"></div><h1>Você está dentro, ${esc(eu.nome)}!</h1><p class="suave">Aguarde o apresentador começar. Fique de olho: o tempo conta!</p></div>`;
+  if (estado.status === 'inscricao') {
+    app.innerHTML = `<div class="centro"><div class="espera-gota"></div><h1>Você está dentro, ${esc(eu.nome)}!</h1>
+      <p class="suave">O quiz começa sozinho em</p><div class="grande" id="contagem">${mmss(restaInscricao())}</div>
+      <p class="suave">Deixe esta tela aberta. Quando começar, responda rápido: o tempo conta!</p></div>`;
     return;
   }
 
@@ -189,12 +210,16 @@ function tempoEsgotado(){
   setTimeout(() => { pausa = false; responder(-1); }, 1500);
 }
 
-function entrar(nome, loja){
-  nome = (nome || '').trim();
+function entrar(nome, loja, contato){
+  nome = (nome || '').trim(); contato = (contato || '').trim();
   if (!nome) { alert('Digite seu nome para entrar.'); return; }
-  if (!loja) { alert('Escolha sua loja para entrar.'); return; }
+  if (!loja) { alert('Escolha a loja em que você está.'); return; }
+  if (contato.replace(/\D/g, '').length < 10) { alert('Digite seu WhatsApp com DDD.'); return; }
+  if (estado.status !== 'inscricao') { render(); return; }
   const novo = db.ref('quiz/jogadores').push();
   novo.set({ nome, loja, entrou: AGORA, respondidas: 0 });
+  // O contato fica guardado separado, protegido (ninguém consegue ler pelo site)
+  db.ref('contatos/' + novo.key).set({ nome, loja, contato, quando: AGORA });
   eu = { rodada: estado.rodada, id: novo.key, nome, loja, respostas: [], terminou: false };
   salvarEu(); render();
 }

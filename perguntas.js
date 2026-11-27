@@ -6,11 +6,13 @@ const TITULO = "Quiz Superdépor ⚽";
 // Se acabar o tempo, pula para a próxima e a pergunta vale zero.
 const TEMPO_POR_PERGUNTA = 40;
 
+// Tempo (em segundos) das inscrições. Quando acabar, o quiz começa sozinho para todos.
+const TEMPO_INSCRICAO = 5 * 60;
+
 // Lojas que aparecem para o participante escolher.
 // Pode adicionar, tirar ou renomear à vontade (mantenha entre aspas e separadas por vírgula).
 const LOJAS = [
-  "Brew Botafogo", "Brew Gávea", "Brew Laranjeiras", "Brew Lapa", "Brew Leblon",
-  "Brew Rosas", "Brew Terraço", "Brew Tijuca", "Rufi"
+  "Brew Botafogo", "Brew Gávea", "Brew Laranjeiras", "Brew Leblon", "Brew Rosas"
 ];
 
 const PERGUNTAS = [
