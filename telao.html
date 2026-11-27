@@ -281,7 +281,6 @@ function render(){
     s_festa = fimCartoes;
   }
 
-  if (estado.status === 'jogando' && total > 0 && terminaram === total) fimAutomatico();
 
   // Só redesenha o pódio quando muda de tela (pra animação não repetir)
   const chave = estado.status + JSON.stringify(jogadores);

@@ -62,7 +62,10 @@ function mmss(seg){ seg = Math.max(0, Math.ceil(seg)); return String(Math.floor(
 function restaQuiz(){ return estado && estado.inicio ? TEMPO_QUIZ - (agora() - estado.inicio) / 1000 : TEMPO_QUIZ; }
 function restaInscricao(){ return estado && estado.abertura ? TEMPO_INSCRICAO - (agora() - estado.abertura) / 1000 : TEMPO_INSCRICAO; }
 // Atualiza os relógios de contagem da inscrição na tela
-setInterval(() => { const el = document.getElementById('contagem'); if (el) el.textContent = mmss(restaInscricao()); }, 250);
+setInterval(() => {
+  const el = document.getElementById('contagem'); if (el) el.textContent = mmss(restaInscricao());
+  const eq = document.getElementById('contagemQuiz'); if (eq) eq.textContent = mmss(restaQuiz());
+}, 250);
 
 // Guarda quem é o jogador no próprio celular (se recarregar a página, continua de onde parou)
 let eu = null;
@@ -171,7 +174,10 @@ function render(){
   }
 
   if (eu.terminou) {
-    app.innerHTML = `<div class="centro"><div class="emoji">✅</div><h1>Respostas enviadas!</h1><p class="suave">Valeu, ${esc(eu.nome)}. Aguarde o resultado no telão.</p></div>`;
+    app.innerHTML = `<div class="centro"><div class="emoji">✅</div><h1>Respostas enviadas!</h1>
+      <p class="suave">Valeu, ${esc(eu.nome)}! O resultado sai quando o tempo acabar, em</p>
+      <div class="grande" id="contagemQuiz">${mmss(restaQuiz())}</div>
+      <p class="suave">Deixe esta tela aberta pra saber se você ganhou.</p></div>`;
     return;
   }
 
