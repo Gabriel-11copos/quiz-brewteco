@@ -62,7 +62,8 @@
   .loja .outros{margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,244,220,.15);font-size:.95rem;line-height:1.6}
   .chip small{color:var(--texto-suave);font-weight:400}
   .contagem{font-size:clamp(4rem,12vw,8rem);font-variant-numeric:tabular-nums}
-  .contagem.alerta{color:#ff7a59}
+  .contagem.alerta,.contagem-mini.alerta{color:#ff7a59}
+  .contagem-mini{color:var(--ambar);font-size:1.6rem;font-variant-numeric:tabular-nums}
   @media (max-width:760px){.entrada{grid-template-columns:1fr;justify-items:center;text-align:center}}
 </style>
 </head>
@@ -94,6 +95,14 @@ setInterval(() => {
   const r = restaInscricao(), el = document.getElementById('contagem');
   if (el) { el.textContent = mmss(r); el.classList.toggle('alerta', r <= 30); }
   if (r <= 0) comecar();
+}, 250);
+function restaQuiz(){ return estado && estado.inicio ? TEMPO_QUIZ - (agora() - estado.inicio) / 1000 : TEMPO_QUIZ; }
+// Relógio do quiz: mostra o tempo que falta e encerra sozinho quando zerar
+setInterval(() => {
+  if (!estado || estado.status !== 'jogando') return;
+  const r = restaQuiz(), el = document.getElementById('tempoQuiz');
+  if (el) { el.textContent = mmss(r); el.classList.toggle('alerta', r <= 60); }
+  if (r <= 0) fimAutomatico();
 }, 250);
 
 db.ref('quiz/estado').once('value').then(s => {
@@ -146,13 +155,20 @@ function comecar(){
   });
 }
 function comecarAgora(){ if (confirm('Fechar as inscrições e começar o quiz agora?')) comecar(); }
+// Encerra o quiz e já mostra os vencedores (sem precisar clicar em nada)
 function fimAutomatico(){
   db.ref('quiz/estado').transaction(e => {
     if (!e || e.status !== 'jogando') return;
-    e.status = 'fim'; return e;
+    const posicoes = {}, vencedores = {};
+    porLoja().forEach(([loja, lista]) => lista.forEach((p, i) => {
+      posicoes[p.id] = i + 1;
+      if (i === 0) vencedores[p.id] = true;
+    }));
+    e.status = 'resultado'; e.posicoes = posicoes; e.vencedores = vencedores;
+    return e;
   });
 }
-function encerrar(){ if (confirm('Encerrar o quiz? Os celulares vão parar de aceitar respostas.')) db.ref('quiz/estado').update({ status: 'fim' }); }
+function encerrar(){ if (confirm('Encerrar o quiz agora e mostrar os vencedores?')) fimAutomatico(); }
 function revelar(){
   const posicoes = {}, vencedores = {};
   porLoja().forEach(([loja, lista]) => lista.forEach((p, i) => {
@@ -225,8 +241,8 @@ function render(){
     const ordem = [...lista].sort((a,b) => (b.respondidas||0) - (a.respondidas||0));
     html = `
       <div class="topo"><h1>Valendo! 🍺</h1>
-        <div class="acoes"><button class="btn" id="encerrar">Encerrar quiz</button></div></div>
-      <p style="font-size:1.3rem">${terminaram} de ${total} já terminaram</p>
+        <div class="acoes"><button class="btn-sec" id="encerrar">Encerrar agora</button></div></div>
+      <p style="font-size:1.3rem">Tempo restante: <b class="contagem-mini" id="tempoQuiz">${mmss(restaQuiz())}</b> · ${terminaram} de ${total} já terminaram</p>
       <div class="lista">
         ${ordem.map(j => `<div class="linha"><strong>${esc(j.nome)} <small class="suave">· ${esc(j.loja || '')}</small></strong>
           <div class="tubo"><span style="width:${((j.respondidas||0)/PERGUNTAS.length)*100}%"></span></div>

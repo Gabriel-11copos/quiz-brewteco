@@ -30,7 +30,7 @@
   .relogio{display:flex;align-items:center;gap:12px;margin:-8px 0 20px}
   .relogio .tubo{flex:1;height:8px;background:var(--garrafa2);border-radius:99px;overflow:hidden}
   .relogio .tubo span{display:block;height:100%;background:var(--espuma);transition:width .2s linear}
-  .relogio b{font-size:1.4rem;min-width:2.2ch;text-align:right;font-variant-numeric:tabular-nums}
+  .relogio b{font-size:1.4rem;min-width:5ch;text-align:right;font-variant-numeric:tabular-nums}
   .relogio.alerta .tubo span{background:#ff7a59}
   .relogio.alerta b{color:#ff7a59}
   .confete{position:fixed;inset:0;pointer-events:none;z-index:50}
@@ -59,6 +59,7 @@ let estado = null, carregado = false, relogio = null, pausa = false, festejou = 
 db.ref('.info/serverTimeOffset').on('value', s => offset = s.val() || 0);
 const agora = () => Date.now() + offset; // hora do servidor (igual pra todo mundo)
 function mmss(seg){ seg = Math.max(0, Math.ceil(seg)); return String(Math.floor(seg/60)).padStart(2,'0') + ':' + String(seg%60).padStart(2,'0'); }
+function restaQuiz(){ return estado && estado.inicio ? TEMPO_QUIZ - (agora() - estado.inicio) / 1000 : TEMPO_QUIZ; }
 function restaInscricao(){ return estado && estado.abertura ? TEMPO_INSCRICAO - (agora() - estado.abertura) / 1000 : TEMPO_INSCRICAO; }
 // Atualiza os relógios de contagem da inscrição na tela
 setInterval(() => { const el = document.getElementById('contagem'); if (el) el.textContent = mmss(restaInscricao()); }, 250);
@@ -71,8 +72,12 @@ function salvarEu(){ try { localStorage.setItem('quizBrewEu', JSON.stringify(eu)
 db.ref('quiz/estado').on('value', s => {
   const antes = estado && estado.status;
   estado = s.val(); carregado = true;
-  // Segura o resultado no celular até o 1º lugar aparecer no telão
-  if (carregado && antes === 'fim' && estado && estado.status === 'resultado') setTimeout(render, 3500);
+  // Quando sai o resultado: mostra um suspense de alguns segundos antes de revelar
+  if (antes && antes !== 'resultado' && estado && estado.status === 'resultado' && eu && eu.rodada === estado.rodada) {
+    clearInterval(relogio); pausa = true;
+    app.innerHTML = `<div class="centro"><div class="espera-gota"></div><h1>Acabou! E aí, bora ver se você ganhou?</h1><p class="suave">Calculando o resultado… 🥁</p></div>`;
+    setTimeout(() => { pausa = false; render(); }, 4000);
+  }
   else render();
 });
 
@@ -178,14 +183,16 @@ function render(){
   }
 
   // Jogando
+  if (restaQuiz() <= 0) {
+    app.innerHTML = `<div class="centro"><div class="emoji">⏰</div><h1>Tempo esgotado!</h1><p class="suave">Suas respostas foram enviadas, ${esc(eu.nome)}. Aguarde o resultado.</p></div>`;
+    return;
+  }
   const i = eu.respostas.length;
   const q = PERGUNTAS[i];
-  // Marca quando essa pergunta apareceu (se recarregar a página, o tempo continua correndo)
-  if (!eu.q || eu.q.i !== i) { eu.q = { i, t: Date.now() }; salvarEu(); }
   app.innerHTML = `
     <div class="contador">Pergunta ${i+1} de ${PERGUNTAS.length}</div>
     <div class="barra"><span style="width:${(i/PERGUNTAS.length)*100}%"></span></div>
-    <div class="relogio" id="relogio"><div class="tubo"><span id="tempoBarra"></span></div><b id="tempoSeg"></b></div>
+    <div class="relogio" id="relogio"><span class="suave">Tempo restante</span><div class="tubo"><span id="tempoBarra"></span></div><b id="tempoSeg"></b></div>
     <h2 class="pergunta">${esc(q.p)}</h2>
     <div class="opcoes">
       ${q.a.map((t,k)=>`<button class="opcao" data-k="${k}"><span class="letra">${'ABCD'[k]}</span><span>${esc(t)}</span></button>`).join('')}
@@ -194,20 +201,14 @@ function render(){
 
   const caixa = document.getElementById('relogio'), barra = document.getElementById('tempoBarra'), seg = document.getElementById('tempoSeg');
   const tick = () => {
-    const resta = Math.max(0, TEMPO_POR_PERGUNTA - (Date.now() - eu.q.t) / 1000);
-    seg.textContent = Math.ceil(resta);
-    barra.style.width = (resta / TEMPO_POR_PERGUNTA) * 100 + '%';
-    caixa.classList.toggle('alerta', resta <= 10);
-    if (resta <= 0) { clearInterval(relogio); tempoEsgotado(); }
+    const resta = restaQuiz();
+    seg.textContent = mmss(resta);
+    barra.style.width = Math.max(0, resta / TEMPO_QUIZ) * 100 + '%';
+    caixa.classList.toggle('alerta', resta <= 60);
+    if (resta <= 0) { clearInterval(relogio); render(); }
   };
   tick();
-  relogio = setInterval(tick, 200);
-}
-
-function tempoEsgotado(){
-  pausa = true;
-  app.innerHTML = `<div class="centro"><div class="emoji">⏰</div><h1>Tempo esgotado!</h1><p class="suave">Essa não valeu ponto. Vamos pra próxima.</p></div>`;
-  setTimeout(() => { pausa = false; responder(-1); }, 1500);
+  relogio = setInterval(tick, 250);
 }
 
 function entrar(nome, loja, contato){
@@ -226,7 +227,7 @@ function entrar(nome, loja, contato){
 
 let ocupado = false;
 function responder(k){
-  if (ocupado && k !== -1) return; ocupado = true;
+  if (ocupado || restaQuiz() <= 0) return; ocupado = true;
   clearInterval(relogio);
   const i = eu.respostas.length;
   eu.respostas.push(k);

@@ -2,9 +2,9 @@
 // O gabarito fica só no arquivo telao.html.
 const TITULO = "Quiz Superdépor ⚽";
 
-// Tempo (em segundos) para responder cada pergunta.
-// Se acabar o tempo, pula para a próxima e a pergunta vale zero.
-const TEMPO_POR_PERGUNTA = 40;
+// Tempo total (em segundos) do quiz. Quando acabar, o quiz encerra sozinho
+// e as perguntas que a pessoa não respondeu valem zero.
+const TEMPO_QUIZ = 10 * 60;
 
 // Tempo (em segundos) das inscrições. Quando acabar, o quiz começa sozinho para todos.
 const TEMPO_INSCRICAO = 1 * 60;
