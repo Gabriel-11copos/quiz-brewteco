@@ -52,6 +52,15 @@
   @keyframes surge{from{opacity:0;transform:translateY(60px) scale(.8)}to{opacity:1;transform:none}}
   .campeao .nome{font-size:2rem;color:var(--ambar)}
   .tabela{opacity:0;animation:surge .6s ease-out 3.4s forwards}
+  .lojas{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px;margin-bottom:36px}
+  .loja{background:var(--garrafa2);border-radius:18px;padding:20px 22px;border-top:6px solid var(--ambar);opacity:0;animation:surge .7s cubic-bezier(.2,1.4,.4,1) forwards}
+  .loja h3{margin:0 0 10px;font-size:1rem;color:var(--texto-suave);text-transform:uppercase;letter-spacing:.06em}
+  .loja .vence{display:flex;gap:10px;align-items:center}
+  .loja .vence .t{font-size:2.4rem}
+  .loja .vence .n{font-size:1.7rem;font-weight:800;color:var(--ambar);line-height:1.1}
+  .loja .det{color:var(--texto-suave);margin-top:4px}
+  .loja .outros{margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,244,220,.15);font-size:.95rem;line-height:1.6}
+  .chip small{color:var(--texto-suave);font-weight:400}
   @media (max-width:760px){.entrada{grid-template-columns:1fr;justify-items:center;text-align:center}}
 </style>
 </head>
@@ -65,14 +74,14 @@
 <script src="perguntas.js"></script>
 <script>
 // GABARITO: posição da resposta certa em cada pergunta (A=0, B=1, C=2, D=3)
-const GABARITO = [1, 2, 1, 2, 1, 0, 2, 1, 3, 2, 1, 2, 3, 1, 2];
+const GABARITO = [1, 2, 1, 0, 1, 1, 2, 0];
 
 firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
 const AGORA = firebase.database.ServerValue.TIMESTAMP;
 const app = document.getElementById('app');
 const LINK = new URL('./', location.href).href; // endereço que os celulares abrem
-let estado = null, jogadores = {}, telaAtual = '', ultimoStatus = null;
+let estado = null, jogadores = {}, telaAtual = '', ultimoStatus = null, s_festa = 1;
 
 db.ref('quiz/estado').once('value').then(s => {
   if (!s.val()) db.ref('quiz/estado').set({ status: 'espera', rodada: Date.now() });
@@ -118,9 +127,19 @@ function esc(t){ const d=document.createElement('div'); d.textContent=t; return 
 function comecar(){ db.ref('quiz/estado').update({ status: 'jogando', inicio: AGORA }); }
 function encerrar(){ if (confirm('Encerrar o quiz? Os celulares vão parar de aceitar respostas.')) db.ref('quiz/estado').update({ status: 'fim' }); }
 function revelar(){
-  const r = ranking(), posicoes = {};
-  r.forEach((p, i) => posicoes[p.id] = i + 1);
-  db.ref('quiz/estado').update({ status: 'resultado', vencedor: r[0] ? r[0].id : null, posicoes });
+  const posicoes = {}, vencedores = {};
+  porLoja().forEach(([loja, lista]) => lista.forEach((p, i) => {
+    posicoes[p.id] = i + 1;
+    if (i === 0) vencedores[p.id] = true;
+  }));
+  db.ref('quiz/estado').update({ status: 'resultado', vencedores, posicoes });
+}
+// Agrupa o ranking por loja, na ordem da lista LOJAS (só lojas com alguém jogando)
+function porLoja(){
+  const r = ranking(), grupos = {};
+  r.forEach(p => (grupos[p.loja] = grupos[p.loja] || []).push(p));
+  const ordem = [...LOJAS, ...Object.keys(grupos).filter(l => !LOJAS.includes(l))];
+  return ordem.filter(l => grupos[l]).map(l => [l, grupos[l]]);
 }
 function novoJogo(){
   if (!confirm('Começar um novo jogo? Os participantes e respostas atuais serão apagados.')) return;
@@ -133,7 +152,7 @@ function ranking(){
     let acertos = 0;
     GABARITO.forEach((g,i) => { if (r[i] === g) acertos++; });
     const tempo = (j.fim && estado.inicio) ? (j.fim - estado.inicio) / 1000 : Infinity;
-    return { id, nome: j.nome, acertos, tempo, respondidas: j.respondidas || 0 };
+    return { id, nome: j.nome, loja: j.loja || 'Sem loja', acertos, tempo, respondidas: j.respondidas || 0 };
   }).sort((a,b) => b.acertos - a.acertos || a.tempo - b.tempo);
 }
 function fmtTempo(s){
@@ -156,13 +175,13 @@ function render(){
       <div class="entrada">
         <div><div class="qr" id="qr"></div><div class="link suave">${esc(LINK)}</div></div>
         <div>
-          <p style="font-size:1.4rem">Aponte a câmera do celular para o QR code e digite seu nome.</p>
+          <p style="font-size:1.4rem">Aponte a câmera do celular para o QR code, digite seu nome e escolha sua loja.</p>
           <div class="grande">${total}</div>
           <p class="suave">${total === 1 ? 'pessoa conectada' : 'pessoas conectadas'}</p>
           <button class="btn" id="comecar" ${total ? '' : 'disabled'}>Começar o quiz</button>
         </div>
       </div>
-      <div class="chips">${lista.map(j => `<span class="chip">${esc(j.nome)}</span>`).join('')}</div>`;
+      <div class="chips">${lista.map(j => `<span class="chip">${esc(j.nome)} <small>· ${esc(j.loja || '')}</small></span>`).join('')}</div>`;
   }
   else if (estado.status === 'jogando') {
     const ordem = [...lista].sort((a,b) => (b.respondidas||0) - (a.respondidas||0));
@@ -171,7 +190,7 @@ function render(){
         <div class="acoes"><button class="btn" id="encerrar">Encerrar quiz</button></div></div>
       <p style="font-size:1.3rem">${terminaram} de ${total} já terminaram${terminaram === total && total ? ' — pode encerrar!' : ''}</p>
       <div class="lista">
-        ${ordem.map(j => `<div class="linha"><strong>${esc(j.nome)}</strong>
+        ${ordem.map(j => `<div class="linha"><strong>${esc(j.nome)} <small class="suave">· ${esc(j.loja || '')}</small></strong>
           <div class="tubo"><span style="width:${((j.respondidas||0)/PERGUNTAS.length)*100}%"></span></div>
           <span class="suave">${j.respondidas||0}/${PERGUNTAS.length}</span></div>`).join('')}
       </div>`;
@@ -181,29 +200,31 @@ function render(){
       <div class="suspense">
         <div class="raios"></div>
         <div class="trofeu">🏆</div>
-        <h2>E o grande vencedor é…</h2>
+        <h2>E os vencedores de cada loja são…</h2>
         <p class="suave" style="font-size:1.2rem">${total} ${total === 1 ? 'pessoa participou' : 'pessoas participaram'}. Quem levou o prêmio?</p>
-        <button class="btn" id="revelar">Revelar o pódio</button>
+        <button class="btn" id="revelar">Revelar os vencedores</button>
       </div>`;
   }
   else {
-    const r = ranking();
-    const top = [r[1], r[0], r[2]]; // 2º, 1º, 3º
-    const alturas = [150, 200, 115], medalhas = ['🥈','🥇','🥉'], atrasos = [1.3, 2.4, .3];
+    const grupos = porLoja();
+    const passo = .6, fimCartoes = .3 + grupos.length * passo;
     html = `
-      <div class="topo"><h1>Ranking 🏆</h1>
+      <div class="topo"><h1>Vencedores por loja 🏆</h1>
         <div class="acoes"><button class="btn-sec" id="novo">Novo jogo</button></div></div>
-      <div class="podio">
-        ${top.map((p,i) => p ? `<div class="lugar${i===1?' campeao':''}" style="animation-delay:${atrasos[i]}s"><div class="medalha">${medalhas[i]}</div>
-          <div class="nome">${esc(p.nome)}</div>
-          <div class="suave">${p.acertos}/${PERGUNTAS.length} · ${fmtTempo(p.tempo)}</div>
-          <div class="copo" style="height:${alturas[i]}px"><div class="chope"></div></div></div>` : '').join('')}
+      <div class="lojas">
+        ${grupos.map(([loja, l], k) => `<div class="loja" style="animation-delay:${.3 + k*passo}s">
+          <h3>${esc(loja)}</h3>
+          <div class="vence"><span class="t">🏆</span><span class="n">${esc(l[0].nome)}</span></div>
+          <div class="det">${l[0].acertos}/${PERGUNTAS.length} acertos · ${fmtTempo(l[0].tempo)}</div>
+          ${l.length > 1 ? `<div class="outros">${l.slice(1,3).map((p,i) => `${i ? '🥉' : '🥈'} ${esc(p.nome)} <span class="suave">· ${p.acertos}/${PERGUNTAS.length}</span>`).join('<br>')}</div>` : ''}
+        </div>`).join('')}
       </div>
-      <div class="tabela"><table>
-        <thead><tr><th>#</th><th>Nome</th><th>Acertos</th><th>Tempo</th></tr></thead>
-        <tbody>${r.map((p,i) => `<tr><td class="num">${i+1}º</td><td>${esc(p.nome)}</td>
-          <td class="num">${p.acertos}/${PERGUNTAS.length}</td><td class="num">${fmtTempo(p.tempo)}</td></tr>`).join('')}</tbody>
+      <div class="tabela" style="animation-delay:${fimCartoes + .5}s"><table>
+        <thead><tr><th>Loja</th><th>#</th><th>Nome</th><th>Acertos</th><th>Tempo</th></tr></thead>
+        <tbody>${grupos.map(([loja, l]) => l.map((p,i) => `<tr><td>${esc(loja)}</td><td class="num">${i+1}º</td><td>${esc(p.nome)}</td>
+          <td class="num">${p.acertos}/${PERGUNTAS.length}</td><td class="num">${fmtTempo(p.tempo)}</td></tr>`).join('')).join('')}</tbody>
       </table></div>`;
+    s_festa = fimCartoes;
   }
 
   // Só redesenha o pódio quando muda de tela (pra animação não repetir)
@@ -222,7 +243,7 @@ function render(){
 
   // Festa quando o pódio aparece
   if (estado.status === 'resultado' && ultimoStatus !== 'resultado') {
-    setTimeout(() => { confete(7000); chopes(12000); }, 2400);
+    setTimeout(() => { confete(8000); chopes(14000); }, s_festa * 1000);
   }
   ultimoStatus = estado.status;
 }

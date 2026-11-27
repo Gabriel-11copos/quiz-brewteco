@@ -1,25 +1,25 @@
 // Perguntas que aparecem no celular (SEM as respostas certas).
 // O gabarito fica só no arquivo telao.html.
-const TITULO = "Você conhece o Brew?";
+const TITULO = "Quiz Superdépor ⚽";
 
 // Tempo (em segundos) para responder cada pergunta.
 // Se acabar o tempo, pula para a próxima e a pergunta vale zero.
 const TEMPO_POR_PERGUNTA = 40;
 
+// Lojas que aparecem para o participante escolher.
+// Pode adicionar, tirar ou renomear à vontade (mantenha entre aspas e separadas por vírgula).
+const LOJAS = [
+  "Brew Botafogo", "Brew Gávea", "Brew Laranjeiras", "Brew Lapa", "Brew Leblon",
+  "Brew Rosas", "Brew Terraço", "Brew Tijuca", "Rufi"
+];
+
 const PERGUNTAS = [
-  { p: "Quais destas cervejas estão disponíveis no OKTOBREW?", a: ["Brewteco Pilsen e Brewteco IPA", "Brewteco Festbier e Brewteco Czech", "Brewteco Weiss e Brewteco Stout", "Brewteco Lager e Brewteco Amber Ale"] },
-  { p: "Qual corte de carne compõe o prato DO CAMPO?", a: ["Picanha", "Fraldinha", "Bife ancho", "Filé-mignon"] },
-  { p: "Qual é a nossa missão de negócio?", a: ["Ser a maior rede de bares do Brasil", "Entregar a experiência com alma", "Oferecer a maior variedade de cervejas artesanais", "Transformar cada visita em uma celebração"] },
-  { p: "Em que ano o Brewteco Tijuca foi inaugurado?", a: ["2017", "2018", "2019", "2021"] },
-  { p: "Quais lojas estão entre os melhores bares e pubs no Rio pelo TripAdvisor?", a: ["Brew Lapa, Brew Terraço, Brew Tijuca e Brew Gávea", "Rufi, Brew Rosas, Brew Gávea e Brew Tijuca", "Rufi, Brew Leblon, Brew Lapa e Brew Terraço", "Brew Botafogo, Brew Terraço, Brew Rosas e Brew Lapa"] },
-  { p: "Quais unidades funcionam 100% com energia limpa?", a: ["Brew Tijuca, Brew Gávea, Brew Leblon e Brew Botafogo", "Brew Lapa, Brew Terraço, Brew Rosas e Brew Gávea", "Brew Tijuca, Brew Lapa, Brew Terraço e Brew Rosas", "Brew Gávea, Brew Laranjeiras, Brew Rosas e Brew Terraço"] },
-  { p: "Qual é o slogan do Brewteco?", a: ["Cerveja boa, momentos inesquecíveis", "O melhor da vida acontece no balcão", "A melhor rede social ainda é uma mesa de bar", "Seu lugar favorito para brindar"] },
-  { p: "Do que é feito o drink Miss Pop, do Rufi?", a: ["Vodca, morango, limão-siciliano e espuma de maracujá", "Gin London Dry, cordial de frutas vermelhas, sour mix e espuma de gengibre", "Gin, xarope de maçã verde, tônica e espuma de limão", "Rum, frutas vermelhas, limão e espuma de hortelã"] },
-  { p: "Quantas torneiras de chope tem em Botafogo?", a: ["16 torneiras", "18 torneiras", "20 torneiras", "22 torneiras"] },
-  { p: "O que significa GGC?", a: ["Gestão Geral de Colaboradores", "Grupo de Gestão Comercial", "Gente, Gestão e Cultura", "Gerência Geral de Cervejarias"] },
-  { p: "Qual cerveja pertence ao rótulo Estrella Galicia?", a: ["Heineken Silver", "1906", "Spaten", "Stella Artois"] },
-  { p: "Qual é o nome do cargo que auxilia o garçom?", a: ["Barman", "Hostess", "Cumim", "Estoquista"] },
-  { p: "Qual é a loja mais antiga do grupo?", a: ["Brew Gávea", "Brew Tijuca", "Brew Botafogo", "Brew Leblon"] },
-  { p: "A cada ano de casa, qual prêmio o colaborador pode resgatar?", a: ["Uma camiseta exclusiva do Brewteco", "Um growler de Pilsenzinha", "Um vale-consumo de R$ 100", "Um kit com copo e abridor"] },
-  { p: "Qual é o nome do programa para quem tem 100% de presença?", a: ["Time de Ouro", "Presença que Inspira", "Presença Faz a Diferença", "Compromisso Brewteco"] }
+  { p: "Deportivo La Coruña e Estrella Galicia nasceram no mesmo ano. Qual?", a: ["1899", "1906", "1912", "1923"] },
+  { p: "A Estrella Galicia patrocina a camisa do Deportivo e hoje o logo estampado no peito é de uma versão específica da cerveja. Qual?", a: ["Estrella Galicia Especial", "1906 Reserva Especial", "Estrella Galicia 0,0", "Estrella Galicia Pilsen"] },
+  { p: "Qual destes jogadores brasileiros foi ídolo do Deportivo?", a: ["Ronaldinho", "Bebeto", "Romário", "Kaká"] },
+  { p: "Quais dois jogadores do Deportivo foram campeões do mundo com o Brasil em 1994?", a: ["Bebeto e Mauro Silva", "Djalminha e Bebeto", "Romário e Mauro Silva", "Djalminha e Rivaldo"] },
+  { p: "Em que temporada o Deportivo foi campeão da La Liga, seu maior título?", a: ["1993/94", "1999/2000", "2003/04", "2007/08"] },
+  { p: "Em 2002, o Deportivo foi campeão da Copa do Rei vencendo a final no Bernabéu, no dia do centenário do clube da casa. Qual foi o adversário?", a: ["Barcelona", "Real Madrid", "Atlético de Madrid", "Valencia"] },
+  { p: "Qual é o nome do estádio do Deportivo?", a: ["Balaídos", "Mestalla", "Riazor", "San Mamés"] },
+  { p: "Bônus: Por qual apelido ficou conhecido o Deportivo na sua era de ouro, nos anos 90 e 2000?", a: ["Superdépor", "Los Galácticos", "La Máquina", "El Submarino Amarillo"] }
 ];

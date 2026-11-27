@@ -10,7 +10,7 @@
   .centro{flex:1;display:flex;flex-direction:column;justify-content:center;text-align:center}
   .titulo{font-size:2.3rem}
   .emoji{font-size:4rem;margin-bottom:.2em}
-  input{width:100%;font:inherit;font-size:1.2rem;padding:.8em 1em;border-radius:14px;
+  input,select{width:100%;font:inherit;font-size:1.2rem;padding:.8em 1em;border-radius:14px;
     border:2px solid var(--garrafa2);background:var(--espuma);color:var(--garrafa);margin:.4em 0 1em}
   .barra{height:10px;background:var(--garrafa2);border-radius:99px;overflow:hidden;margin:6px 0 22px}
   .barra span{display:block;height:100%;background:var(--ambar);transition:width .25s}
@@ -61,7 +61,7 @@ db.ref('quiz/estado').on('value', s => {
   const antes = estado && estado.status;
   estado = s.val(); carregado = true;
   // Segura o resultado no celular até o 1º lugar aparecer no telão
-  if (carregado && antes === 'fim' && estado && estado.status === 'resultado') setTimeout(render, 2500);
+  if (carregado && antes === 'fim' && estado && estado.status === 'resultado') setTimeout(render, 3500);
   else render();
 });
 
@@ -119,12 +119,13 @@ function render(){
       <h1 class="titulo">${esc(TITULO)}</h1>
       <p class="suave">${PERGUNTAS.length} perguntas. Quem acertar mais e terminar primeiro ganha.</p>
       <label for="nome" style="text-align:left;font-weight:600">Seu nome</label>
-      <input id="nome" maxlength="30" autocomplete="name" placeholder="Ex.: Ana - Brew Gávea">
+      <input id="nome" maxlength="30" autocomplete="name" placeholder="Ex.: Ana Souza">
+      <label for="loja" style="text-align:left;font-weight:600">Sua loja</label>
+      <select id="loja"><option value="">Escolha sua loja…</option>${LOJAS.map(l => `<option>${esc(l)}</option>`).join('')}</select>
       <button class="btn" id="entrar">Entrar no quiz</button>
     </div>`;
-    const inp = document.getElementById('nome'), b = document.getElementById('entrar');
-    b.onclick = () => entrar(inp.value);
-    inp.onkeydown = e => { if (e.key === 'Enter') entrar(inp.value); };
+    const inp = document.getElementById('nome'), sel = document.getElementById('loja'), b = document.getElementById('entrar');
+    b.onclick = () => entrar(inp.value, sel.value);
     return;
   }
 
@@ -135,12 +136,12 @@ function render(){
 
   if (estado.status === 'resultado') {
     const pos = (estado.posicoes || {})[eu.id];
-    if (estado.vencedor === eu.id) {
-      app.innerHTML = `<div class="centro ganhou"><div class="emoji">🏆</div><h1>VOCÊ GANHOU!</h1><p class="premio">RETIRE SEU PRÊMIO MEGA ESPECIAL! 🎁</p></div>`;
+    if ((estado.vencedores || {})[eu.id]) {
+      app.innerHTML = `<div class="centro ganhou"><div class="emoji">🏆</div><h1>VOCÊ GANHOU!</h1><p class="premio">RETIRE SEU PRÊMIO MEGA ESPECIAL! 🎁</p><p class="suave">Campeão(ã) da ${esc(eu.loja || 'sua loja')}. Mostre esta tela para um atendente!</p></div>`;
       if (!festejou) { festejou = true; confete(8000); chopes(10000); }
     } else {
       const med = pos === 2 ? '🥈' : pos === 3 ? '🥉' : '🍻';
-      app.innerHTML = `<div class="centro"><div class="emoji">${med}</div><h1>${pos ? `Você ficou em ${pos}º lugar!` : 'Quiz encerrado!'}</h1><p class="suave">Não foi dessa vez, mas valeu demais por participar, ${esc(eu.nome)}!</p></div>`;
+      app.innerHTML = `<div class="centro"><div class="emoji">${med}</div><h1>${pos ? `Você ficou em ${pos}º lugar na ${esc(eu.loja || 'sua loja')}!` : 'Quiz encerrado!'}</h1><p class="suave">Não foi dessa vez, mas valeu demais por participar, ${esc(eu.nome)}!</p></div>`;
     }
     return;
   }
@@ -188,12 +189,13 @@ function tempoEsgotado(){
   setTimeout(() => { pausa = false; responder(-1); }, 1500);
 }
 
-function entrar(nome){
+function entrar(nome, loja){
   nome = (nome || '').trim();
   if (!nome) { alert('Digite seu nome para entrar.'); return; }
+  if (!loja) { alert('Escolha sua loja para entrar.'); return; }
   const novo = db.ref('quiz/jogadores').push();
-  novo.set({ nome, entrou: AGORA, respondidas: 0 });
-  eu = { rodada: estado.rodada, id: novo.key, nome, respostas: [], terminou: false };
+  novo.set({ nome, loja, entrou: AGORA, respondidas: 0 });
+  eu = { rodada: estado.rodada, id: novo.key, nome, loja, respostas: [], terminou: false };
   salvarEu(); render();
 }
 
