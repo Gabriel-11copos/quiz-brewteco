@@ -60,11 +60,35 @@ db.ref('.info/serverTimeOffset').on('value', s => offset = s.val() || 0);
 const agora = () => Date.now() + offset; // hora do servidor (igual pra todo mundo)
 function mmss(seg){ seg = Math.max(0, Math.ceil(seg)); return String(Math.floor(seg/60)).padStart(2,'0') + ':' + String(seg%60).padStart(2,'0'); }
 function restaQuiz(){ return estado && estado.inicio ? TEMPO_QUIZ - (agora() - estado.inicio) / 1000 : TEMPO_QUIZ; }
+// O resultado só aparece quando o cronômetro de 10 min zerar (ou o apresentador encerrar na versão nova)
+function liberado(){
+  if (!estado || !(estado.status === 'resultado' || estado.status === 'fim')) return false;
+  return !!estado.final || restaQuiz() <= 0;
+}
+let mostrandoResultado = false;
+function checaResultado(){
+  const agoraLiberado = liberado() && estado.status === 'resultado';
+  if (agoraLiberado && !mostrandoResultado) {
+    mostrandoResultado = true;
+    if (eu && eu.rodada === estado.rodada && !festejouSuspense) {
+      festejouSuspense = true;
+      clearInterval(relogio); pausa = true;
+      app.innerHTML = `<div class="centro"><div class="espera-gota"></div><h1>Acabou! E aí, bora ver se você ganhou?</h1><p class="suave">Calculando o resultado… 🥁</p></div>`;
+      setTimeout(() => { pausa = false; render(); }, 4000);
+      return true;
+    }
+  }
+  if (!agoraLiberado) mostrandoResultado = false;
+  return false;
+}
+let festejouSuspense = false;
 function restaInscricao(){ return estado && estado.abertura ? TEMPO_INSCRICAO - (agora() - estado.abertura) / 1000 : TEMPO_INSCRICAO; }
 // Atualiza os relógios de contagem da inscrição na tela
 setInterval(() => {
   const el = document.getElementById('contagem'); if (el) el.textContent = mmss(restaInscricao());
   const eq = document.getElementById('contagemQuiz'); if (eq) eq.textContent = mmss(restaQuiz());
+  // Quando o cronômetro zerar, confere se o resultado já pode aparecer
+  if (estado && !pausa && carregado && (estado.status === 'resultado' || estado.status === 'fim') && !mostrandoResultado && liberado()) { if (!checaResultado()) render(); }
 }, 250);
 
 // Guarda quem é o jogador no próprio celular (se recarregar a página, continua de onde parou)
@@ -73,15 +97,9 @@ try { eu = JSON.parse(localStorage.getItem('quizBrewEu')); } catch(e) {}
 function salvarEu(){ try { localStorage.setItem('quizBrewEu', JSON.stringify(eu)); } catch(e) {} }
 
 db.ref('quiz/estado').on('value', s => {
-  const antes = estado && estado.status;
   estado = s.val(); carregado = true;
-  // Quando sai o resultado: mostra um suspense de alguns segundos antes de revelar
-  if (antes && antes !== 'resultado' && estado && estado.status === 'resultado' && eu && eu.rodada === estado.rodada) {
-    clearInterval(relogio); pausa = true;
-    app.innerHTML = `<div class="centro"><div class="espera-gota"></div><h1>Acabou! E aí, bora ver se você ganhou?</h1><p class="suave">Calculando o resultado… 🥁</p></div>`;
-    setTimeout(() => { pausa = false; render(); }, 4000);
-  }
-  else render();
+  if (estado && estado.status !== 'resultado') festejouSuspense = false;
+  if (!checaResultado()) render();
 });
 
 // ---------- Efeitos de festa (confete e chopes) ----------
@@ -156,12 +174,12 @@ function render(){
     return;
   }
 
-  if (estado.status === 'fim') {
+  if (estado.status === 'fim' && liberado()) {
     app.innerHTML = `<div class="centro"><div class="espera-gota"></div><h1>E aí, bora ver se você ganhou?</h1><p class="suave">Olho no telão! 👀</p></div>`;
     return;
   }
 
-  if (estado.status === 'resultado') {
+  if (estado.status === 'resultado' && liberado()) {
     const pos = (estado.posicoes || {})[eu.id];
     if ((estado.vencedores || {})[eu.id]) {
       app.innerHTML = `<div class="centro ganhou"><div class="emoji">🏆</div><h1>VOCÊ GANHOU!</h1><p class="premio">RETIRE SEU PRÊMIO MEGA ESPECIAL! 🎁</p><p class="suave">Campeão(ã) da ${esc(eu.loja || 'sua loja')}. Mostre esta tela para um atendente!</p></div>`;

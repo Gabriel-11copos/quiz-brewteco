@@ -96,13 +96,22 @@ setInterval(() => {
   if (el) { el.textContent = mmss(r); el.classList.toggle('alerta', r <= 30); }
   if (r <= 0) comecar();
 }, 250);
+// Só considera o quiz encerrado quando o cronômetro zerou (ou foi encerrado manualmente pela versão nova)
+function statusTela(){
+  if (!estado) return null;
+  const encerrado = estado.status === 'resultado' || estado.status === 'fim';
+  if (encerrado && !estado.final && restaQuiz() > 0) return 'jogando';
+  return estado.status;
+}
 function restaQuiz(){ return estado && estado.inicio ? TEMPO_QUIZ - (agora() - estado.inicio) / 1000 : TEMPO_QUIZ; }
 // Relógio do quiz: mostra o tempo que falta e encerra sozinho quando zerar
 setInterval(() => {
-  if (!estado || estado.status !== 'jogando') return;
+  if (!estado) return;
+  const aberto = estado.status === 'jogando' || ((estado.status === 'resultado' || estado.status === 'fim') && !estado.final);
+  if (!aberto) return;
   const r = restaQuiz(), el = document.getElementById('tempoQuiz');
   if (el) { el.textContent = mmss(r); el.classList.toggle('alerta', r <= 60); }
-  if (r <= 0) fimAutomatico();
+  if (r <= 0) { fimAutomatico(); render(); }
 }, 250);
 
 db.ref('quiz/estado').once('value').then(s => {
@@ -158,13 +167,13 @@ function comecarAgora(){ if (confirm('Fechar as inscrições e começar o quiz a
 // Encerra o quiz e já mostra os vencedores (sem precisar clicar em nada)
 function fimAutomatico(){
   db.ref('quiz/estado').transaction(e => {
-    if (!e || e.status !== 'jogando') return;
+    if (!e || !(e.status === 'jogando' || ((e.status === 'resultado' || e.status === 'fim') && !e.final))) return;
     const posicoes = {}, vencedores = {};
     porLoja().forEach(([loja, lista]) => lista.forEach((p, i) => {
       posicoes[p.id] = i + 1;
       if (i === 0) vencedores[p.id] = true;
     }));
-    e.status = 'resultado'; e.posicoes = posicoes; e.vencedores = vencedores;
+    e.status = 'resultado'; e.posicoes = posicoes; e.vencedores = vencedores; e.final = true;
     return e;
   });
 }
@@ -175,7 +184,7 @@ function revelar(){
     posicoes[p.id] = i + 1;
     if (i === 0) vencedores[p.id] = true;
   }));
-  db.ref('quiz/estado').update({ status: 'resultado', vencedores, posicoes });
+  db.ref('quiz/estado').update({ status: 'resultado', vencedores, posicoes, final: true });
 }
 // Agrupa o ranking por loja, na ordem da lista LOJAS (só lojas com alguém jogando)
 function porLoja(){
@@ -206,12 +215,13 @@ function fmtTempo(s){
 
 function render(){
   if (!estado) return;
+  const st = statusTela();
   const lista = Object.values(jogadores);
   const total = lista.length;
   const terminaram = lista.filter(j => j.fim).length;
   let html = '';
 
-  if (estado.status === 'espera') {
+  if (st === 'espera') {
     html = `
       <div class="topo"><h1>${esc(TITULO)} 🍻</h1>
         <div class="acoes"><button class="btn-sec" id="novo">Novo jogo</button></div></div>
@@ -223,7 +233,7 @@ function render(){
         </div>
       </div>`;
   }
-  else if (estado.status === 'inscricao') {
+  else if (st === 'inscricao') {
     html = `
       <div class="topo"><h1>${esc(TITULO)} 🍻</h1>
         <div class="acoes"><button class="btn-sec" id="agora">Começar agora</button><button class="btn-sec" id="novo">Novo jogo</button></div></div>
@@ -237,7 +247,7 @@ function render(){
       </div>
       <div class="chips">${lista.map(j => `<span class="chip">${esc(j.nome)} <small>· ${esc(j.loja || '')}</small></span>`).join('')}</div>`;
   }
-  else if (estado.status === 'jogando') {
+  else if (st === 'jogando') {
     const ordem = [...lista].sort((a,b) => (b.respondidas||0) - (a.respondidas||0));
     html = `
       <div class="topo"><h1>Valendo! 🍺</h1>
@@ -249,7 +259,7 @@ function render(){
           <span class="suave">${j.respondidas||0}/${PERGUNTAS.length}</span></div>`).join('')}
       </div>`;
   }
-  else if (estado.status === 'fim') {
+  else if (st === 'fim') {
     html = `
       <div class="suspense">
         <div class="raios"></div>
@@ -283,7 +293,7 @@ function render(){
 
 
   // Só redesenha o pódio quando muda de tela (pra animação não repetir)
-  const chave = estado.status + JSON.stringify(jogadores);
+  const chave = st + JSON.stringify(jogadores);
   if (chave === telaAtual) return;
   telaAtual = chave;
   app.innerHTML = html;
@@ -298,10 +308,10 @@ function render(){
   if (b('revelar')) b('revelar').onclick = revelar;
 
   // Festa quando o pódio aparece
-  if (estado.status === 'resultado' && ultimoStatus !== 'resultado') {
+  if (st === 'resultado' && ultimoStatus !== 'resultado') {
     setTimeout(() => { confete(8000); chopes(14000); }, s_festa * 1000);
   }
-  ultimoStatus = estado.status;
+  ultimoStatus = st;
 }
 </script>
 </body>
